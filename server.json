@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.tdesaunhac-del/innative-relational-sandbox",
+  "title": "INNATIVE AI — Relational Sandbox",
+  "description": "Synthetic relational AI challenges and illustrative examples. No live model call.",
+  "version": "0.2.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://innative-mcp-sandbox.slowpansy10.chatgpt.site/api/mcp"
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/tdesaunhac-del/innative-relational-sandbox",
+    "source": "github"
+  }
+}
