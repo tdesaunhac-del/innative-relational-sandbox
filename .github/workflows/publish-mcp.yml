@@ -1,0 +1,49 @@
+name: Publish INNATIVE to the MCP Registry
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'tdesaunhac-del/innative-relational-sandbox' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout the public manifest
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check sandbox endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint='https://innative-mcp-sandbox.slowpansy10.chatgpt.site/api/mcp'
+          jq -e --arg url "$endpoint" '.name == "io.github.tdesaunhac-del/innative-relational-sandbox" and .remotes[0].url == $url and .remotes[0].type == "streamable-http"' server.json >/dev/null
+          rpc() { curl --fail --silent --show-error --max-time 25 -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'MCP-Protocol-Version: 2025-11-25' --data "$1" "$endpoint"; }
+          rpc '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"innative-registry-check","version":"1.0.0"}}}' | jq -e '.result.serverInfo.name == "innative-mcp-sandbox" and .result.capabilities.tools != null'
+          rpc '{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}' >/dev/null
+          rpc '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | jq -e '[.result.tools[].name] | index("innative_get_synthetic_cases") != null and index("innative_reveal_example") != null'
+          rpc '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"innative_ping","arguments":{}}}' | jq -e '.result.content[0].text | fromjson | .status == "connected" and .production_engine == false'
+      - name: Download verified official MCP publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          curl --fail --location --silent --show-error --max-time 60 --output "$archive" "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/$archive"
+          echo "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821  $archive" | sha256sum --check
+          tar -xzf "$archive" mcp-publisher
+          rm "$archive"
+      - name: Validate manifest
+        run: ./mcp-publisher validate server.json
+      - name: Authenticate
+        run: ./mcp-publisher login github-oidc
+      - name: Publish INNATIVE
+        run: ./mcp-publisher publish
+      - name: Cleanup
+        if: always()
+        run: |
+          if [ -x ./mcp-publisher ]; then ./mcp-publisher logout || true; fi
+          rm -f ./mcp-publisher
